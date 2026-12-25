@@ -323,8 +323,12 @@ def _process(analysis, settings, section, progress, cancelled, work: Path, messa
     spec = settings.spec
     ext = spec.container.lower()
     frames = audio.bar_frames(section.bars, info.tempo, info.numerator, info.denominator, spec.sample_rate)
-    title = loop_name(info.sha256, _names_taken(out_root, info.sha256))
-    name = output_name(analysis, settings, stems, title)
+    if settings.keep_flp_name:
+        title = safe_filename(source.stem)[:80].rstrip(" .")  # bounded: it repeats in folder and file names
+        name, prefix = with_tag(title, settings.name_tag), f"{title} - "
+    else:
+        title = loop_name(info.sha256, _names_taken(out_root, info.sha256))
+        name, prefix = output_name(analysis, settings, stems, title), ""
     pack = work / "pack"
     (pack / "Stems").mkdir(parents=True)
 
@@ -340,7 +344,7 @@ def _process(analysis, settings, section, progress, cancelled, work: Path, messa
             review.append(f"{target.name}: peaks at {peak:.2f} and clips in {spec.subtype}")
         return float(abs(samples).max())
 
-    full_path = pack / with_tag(f"Full Melody.{ext}", settings.name_tag)
+    full_path = pack / with_tag(f"{prefix}Full Melody.{ext}", settings.name_tag)
     if cut("full", full_path) == 0.0:
         review.append("the full melody render is silent")
     parts: list[tuple[str, str, Path]] = []
@@ -348,7 +352,7 @@ def _process(analysis, settings, section, progress, cancelled, work: Path, messa
         parts.append(("Full Melody", "full", full_path))
     exported: list[tuple[Instrument, Path]] = []
     for inst in [] if settings.skip_stems else stems:
-        target = pack / "Stems" / with_tag(stem_filename(len(exported) + 1, inst, ext), settings.name_tag)
+        target = pack / "Stems" / with_tag(prefix + stem_filename(len(exported) + 1, inst, ext), settings.name_tag)
         if cut(f"stem_{inst.channel_iid:04d}", target) == 0.0:
             target.unlink()
             review.append(f"{inst.label}: rendered silent, left out")

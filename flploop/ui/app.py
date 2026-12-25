@@ -260,6 +260,10 @@ class MainWindow(QMainWindow):
         self.mp3_only.setChecked(self.settings.mp3_only)
         self.mp3_only.toggled.connect(self._set_mp3_only)
         layout.addWidget(self.mp3_only)
+        self.keep_flp_name = QCheckBox("Keep FLP names: name loops and stems after the project file")
+        self.keep_flp_name.setChecked(self.settings.keep_flp_name)
+        self.keep_flp_name.toggled.connect(self._set_keep_flp_name)
+        layout.addWidget(self.keep_flp_name)
         actions = QHBoxLayout()
         actions.addWidget(_button("Render a whole folder…", self.render_folder, primary=True))
         actions.addWidget(_button("Scan source folders", self.scan))
@@ -392,12 +396,20 @@ class MainWindow(QMainWindow):
         self.db.save_settings(self.settings)
         self.settings_page._controls["mp3_only"].setChecked(on)
 
+    def _set_keep_flp_name(self, on):
+        self.settings.keep_flp_name = on
+        self.db.save_settings(self.settings)
+        self.settings_page._controls["keep_flp_name"].setChecked(on)
+
     def _set_name_tag(self, text):
         self.settings.name_tag = text.strip()
         self.db.save_settings(self.settings)
         self.settings_page._controls["name_tag"].setText(text)
 
     def _save_settings(self, settings):
+        self.keep_flp_name.blockSignals(True)
+        self.keep_flp_name.setChecked(settings.keep_flp_name)
+        self.keep_flp_name.blockSignals(False)
         self.mp3_only.blockSignals(True)
         self.mp3_only.setChecked(settings.mp3_only)
         self.mp3_only.blockSignals(False)

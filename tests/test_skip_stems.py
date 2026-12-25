@@ -58,3 +58,9 @@ def test_mp3_only_leaves_no_wav(monkeypatch, tmp_path):
     files = sorted(p.relative_to(result.out_dir) for p in result.out_dir.rglob("*") if p.is_file())
     assert sorted(f.suffix for f in files) == [".json", ".mp3"]
     assert all(len(f.parts) == 1 for f in files)  # in the pack itself, not an MP3 subfolder
+
+
+def test_keep_flp_name(monkeypatch, tmp_path):
+    result = render_skip_stems(monkeypatch, tmp_path, keep_flp_name=True)
+    assert result.out_dir.name == "beat @me"
+    assert (result.out_dir / "beat @me.wav").is_file()

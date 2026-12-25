@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--same-section-only", action="store_true")
             p.add_argument("--no-master", action="store_true")
             p.add_argument("--mp3", action="store_true")
+            p.add_argument("--keep-names", action="store_true", help="name files after the FLP")
             p.add_argument("--mp3-only", action="store_true", help="keep MP3 files only, no WAV")
             p.add_argument("--no-stems", action="store_true", help="full melody loop only")
             p.add_argument("--auto", action="store_true", help="full automation: hold nothing for review")
@@ -40,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         settings.output_dir, settings.fill_absent = args.out, not args.same_section_only
         settings.master_processing, settings.export_mp3 = not args.no_master, args.mp3
-        settings.mp3_only = args.mp3_only
+        settings.mp3_only, settings.keep_flp_name = args.mp3_only, args.keep_names
         settings.name_tag, settings.full_auto, settings.skip_stems = args.tag, args.auto, args.no_stems
     plugins = discover_plugins(settings.vst_dirs)
     projects = pipeline.find_projects(args.paths)

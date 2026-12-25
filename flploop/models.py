@@ -187,6 +187,7 @@ class Settings:
     name_tag: str = ""  # added to every folder and file name, e.g. "@yourname"
     name_template: str = "{name} - {bpm} BPM - {key}"  # {name} is generated
     temp_location: str = "source"  # "source": .flploop_work beside each FLP (deleted after); "output"
+    keep_flp_name: bool = False  # name packs and files after the project file, not a generated loop name
     mp3_only: bool = False  # keep only the 320 kbps files; WAV is used while cutting, then dropped
     export_mp3: bool = False  # extra 320 kbps copies; WAV/FLAC stay the masters
     render_timeout: int = 600  # seconds

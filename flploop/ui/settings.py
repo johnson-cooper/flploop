@@ -54,6 +54,7 @@ class SettingsPage(QScrollArea):
         self._check(audio, "Trailing silence", "trailing_silence")
         self._check(audio, "Also export MP3 copies (320 kbps, not sample-accurate)", "export_mp3")
         self._check(audio, "MP3 only: save no WAV/FLAC files", "mp3_only")
+        self._check(audio, "Keep FLP names (no generated name, BPM or key)", "keep_flp_name")
         self._check(audio, "Keep master processing", "master_processing")
         self._check(audio, "Bypass insert effects on individual stems", "dry_stems")
         self._check(audio, "Fill absent stems from other sections", "fill_absent")

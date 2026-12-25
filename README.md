@@ -37,6 +37,9 @@ beat, with one FL render instead of one per instrument.
 **MP3 only** (dashboard tick box, or `--mp3-only`) saves 320 kbps MP3s and no WAV. FL still renders WAV while
 working. MP3 can add a tiny gap at a loop point, so keep WAV for loops that must repeat exactly.
 
+**Keep FLP names** (dashboard tick box, or `--keep-names`) names each pack and file after its project file, for
+example `my beat.wav` and `my beat - 01 - Serum 2 - Lead.wav`, with no generated name, BPM or key added.
+
 Close FL Studio first. It opens by itself while rendering.
 
 ## Results
