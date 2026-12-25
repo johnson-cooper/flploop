@@ -1,6 +1,7 @@
 """Use active playlist context to distinguish melodies from other sounds."""
 from __future__ import annotations
 
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path, PureWindowsPath
@@ -224,7 +225,7 @@ def classify(project: ProjectInfo, plugins: list[PluginRecord], overrides: dict[
         if record:
             installed = record.available
         elif channel.plugin_path:
-            installed = Path(channel.plugin_path).exists()
+            installed = os.path.exists(channel.plugin_path)
         else:
             installed = None
         label = channel.name.strip()

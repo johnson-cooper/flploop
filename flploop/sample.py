@@ -13,6 +13,17 @@ SILENCE = 0.003  # about -50 dBFS
 MAX_SECONDS = 600
 
 
+def relocate(text: str) -> str | None:
+    """The same file on another drive, for a path whose drive letter has changed since the project was saved."""
+    if len(text) < 3 or text[1:3] != ":\\" or os.path.isfile(text):
+        return None
+    for drive in os.listdrives():
+        candidate = drive[0] + text[1:]
+        if drive[0].lower() != text[0].lower() and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def resolve(sample_path: str | None, project_path: str, fl_dir: Path | None = None) -> Path | None:
     """The file an FL sample reference points at, or None if it cannot be found."""
     if not sample_path:
@@ -27,7 +38,11 @@ def resolve(sample_path: str | None, project_path: str, fl_dir: Path | None = No
         candidates = [root / rest for root in roots[head.lower()]]
     else:
         candidates = [Path(text), Path(project_path).parent / text]
-    return next((c for c in candidates if c.is_file()), None)
+    # os.path.isfile, not Path.is_file: the latter raises for a drive with no disk in it (WinError 1005)
+    found = next((c for c in candidates if os.path.isfile(c)), None)
+    if found is None and (moved := relocate(text)):
+        return Path(moved)
+    return found
 
 
 @dataclass(frozen=True)

@@ -178,7 +178,7 @@ def _database_records(root: Path, installs: list[Path]):
                 category=category, aliases=list(dict.fromkeys(filter(None, (
                     name, raw_name, metadata.get("psfilename0"), entry.get("name"),
                 )))),
-                available=fmt == "native" or bool(plugin_path and Path(plugin_path).exists()),
+                available=fmt == "native" or bool(plugin_path and os.path.exists(plugin_path)),
                 source="fl_database",
             )
 

@@ -9,16 +9,19 @@ A variant keeps every plugin, preset, mixer and automation byte of the original 
 """
 from __future__ import annotations
 
+import os
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..models import ProjectInfo, Section
+from ..sample import relocate
 from . import events as E
 from .project import (ARR_CURRENT, ARR_NEW, CH_ENABLED, MUTED_FLAG, PATTERN_BASE, PLAYLIST, TRACKS,
                       UnsupportedProject, channel_events, split_records)
 
 INSERT_FLAGS = 236
+SAMPLE_PATH = 196
 FLAG_EFFECTS_ENABLED = 1 << 2
 SOUND_KINDS = {"instrument", "sampler", "audio_clip"}
 
@@ -118,7 +121,16 @@ def build_variant(source: str | Path, dest: str | Path, info: ProjectInfo, secti
     elif n_arr > 1:
         raise UnsupportedProject("cannot select the arrangement to render")
 
-    # 4. effect bypass
+    # 4. samples whose drive letter has changed: point the copy at where they are now, or FL plays silence
+    for e in events:
+        if e.id == SAMPLE_PATH:
+            text = e.data.decode("utf-16-le", errors="ignore").rstrip("\0")
+            moved = relocate(os.path.expandvars(text))
+            if moved:
+                e.data, e.raw_length = (moved + "\0").encode("utf-16-le"), b""
+                warnings.append(f"samples saved on {text[:2].upper()} were read from {moved[:2].upper()}")
+
+    # 5. effect bypass
     if dry_inserts:
         index = 0
         for e in events:
