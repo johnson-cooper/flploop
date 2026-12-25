@@ -1,0 +1,5 @@
+pyflp-community==2.4.1
+numpy==2.5.5
+soundfile==0.14.0
+PySide6==6.12.1
+pytest==9.2.0
