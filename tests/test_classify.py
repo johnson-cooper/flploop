@@ -41,3 +41,20 @@ def test_classification_uses_playlist_and_keeps_excluded_channels_visible():
     short_clip = {item.channel_iid: item for item in classify(project, [], {})}[5]
     # a one-bar audio clip can never qualify as a consolidated melody
     assert not short_clip.include and "shorter than 8 bars" in " ".join(short_clip.reasons)
+
+
+def test_instrument_samples_inside_an_fx_kit_are_not_effects():
+    from flploop.classify import _evidence
+    from flploop.models import Channel, Note
+
+    def judge(path):
+        channel = Channel(1, path.rsplit("\\", 1)[1][:-4], "sampler", None, None, None, None, 1, True)
+        channel.sample_path = path
+        notes = [Note(1, i * 96, 96, 60 + i % 2, 100) for i in range(4)]
+        return _evidence(channel, notes, False, None)[1]
+
+    kit = "D:\\kits\\cyborg fx kit\\"
+    for sound in ("PAD\\PAD - HILL", "LEAD\\LEAD - CALLING", "MISC\\BELL - KOMBAT", "SYNTH\\SYNTH - ROBOT"):
+        assert judge(kit + sound + ".wav") >= 3, sound
+    assert judge(kit + "MISC\\HIT - TRICKSTER.wav") < 0
+    assert judge(kit + "FX\\LEAD - SWEEP.wav") < 0

@@ -206,6 +206,11 @@ def _process(analysis, settings, section, progress, cancelled, work: Path, messa
     source = Path(info.path).resolve()
     included = [i for i in analysis.instruments if i.include]
     if not included:
+        # most often the whole melody is one audio loop that has since been moved or deleted: say which
+        unreadable = {i.channel_iid for i in analysis.instruments if any("could not be read" in r for r in i.reasons)}
+        lost = missing_samples(analysis, unreadable)
+        if lost:
+            raise ValueError("the melody audio cannot be found: " + "; ".join(lost))
         raise ValueError("no melodic instruments are selected for this project")
     if section is None:
         if not analysis.sections:

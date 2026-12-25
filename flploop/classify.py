@@ -30,8 +30,12 @@ _ROLES = (
     ("pluck", {"pluck", "plucks", "bell", "bells", "mallet"}),
     ("strings", {"strings", "violin", "cello", "guitar", "harp"}),
     ("vocal", {"vocal", "vocals", "vox", "choir", "acapella", "acappella"}),
-    ("melody", {"melody", "melodies", "melodic", "chord", "chords", "arp", "arpeggio"}),
+    ("melody", {"melody", "melodies", "melodic", "chord", "chords", "arp", "arpeggio", "synth"}),
 )
+
+
+# names that say "this is a played instrument" (vocals are left out: an fx kit's screams are effects)
+_INSTRUMENT_WORDS = set().union(*(words for role, words in _ROLES if role != "vocal"))
 
 
 def _tokens(text: str) -> set[str]:
@@ -88,6 +92,10 @@ def _evidence(channel: Channel, notes: list[Note], direct: bool, record: PluginR
     ):
         if match := vocabulary & name:
             return role, -5, [f"{reason} ({', '.join(sorted(match))})"]
+    # "LEAD - x" or "PAD - x" inside an "fx kit" is still an instrument: only its own folder can overrule that,
+    # not the name of the whole kit further up
+    if name & _INSTRUMENT_WORDS:
+        folders = _tokens(sample.parts[-2]) if len(sample.parts) > 1 else set()
     for vocabulary, role in ((_TAG, "tag"), (_PERCUSSION, "drum"), (_FX, "fx")):
         if match := vocabulary & folders:
             return role, -3, [f"Sample folder suggests {role} ({', '.join(sorted(match))})"]
