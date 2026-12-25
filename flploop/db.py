@@ -46,6 +46,7 @@ class Database:
         with self._db:
             self._db.execute("PRAGMA foreign_keys = ON")
             self._db.execute("PRAGMA journal_mode = WAL")
+            self._db.execute("PRAGMA synchronous = NORMAL")  # safe with WAL; no disk flush on every row
             self._db.executescript("""
                 CREATE TABLE IF NOT EXISTS values_store (
                     key TEXT PRIMARY KEY, value TEXT NOT NULL
@@ -177,6 +178,17 @@ class Database:
                 "SELECT id FROM queue WHERE path = ? AND state IN ('queued', 'running')", (key,)
             ).fetchone()
         return row["id"]
+
+    def enqueue_many(self, paths) -> None:
+        keys = [_path_key(path) for path in paths]
+        with self._lock, self._db:
+            self._db.executemany("INSERT OR IGNORE INTO projects(path, sha256) VALUES (?, '')", [(k,) for k in keys])
+            self._db.executemany("INSERT OR IGNORE INTO queue(path, payload) VALUES (?, '{}')", [(k,) for k in keys])
+
+    def clear_queue(self) -> int:
+        """Remove every queue entry except the one being processed. Projects and exports are untouched."""
+        with self._lock, self._db:
+            return self._db.execute("DELETE FROM queue WHERE state <> 'running'").rowcount
 
     @staticmethod
     def _queue_row(row: sqlite3.Row) -> dict:

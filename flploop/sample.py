@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -13,13 +14,30 @@ SILENCE = 0.003  # about -50 dBFS
 MAX_SECONDS = 600
 
 
+_drives: dict[str, tuple[float, bool]] = {}
+
+
+def isfile(path: str | Path) -> bool:
+    """os.path.isfile that does not keep probing a drive with no disk: each probe can stall for half a second."""
+    text = str(path)
+    if len(text) > 1 and text[1] == ":":
+        letter, now = text[0].upper(), time.monotonic()
+        checked, ready = _drives.get(letter, (-60.0, False))
+        if now - checked >= 60.0:
+            ready = os.path.isdir(letter + ":\\")
+            _drives[letter] = now, ready
+        if not ready:
+            return False
+    return os.path.isfile(text)
+
+
 def relocate(text: str) -> str | None:
     """The same file on another drive, for a path whose drive letter has changed since the project was saved."""
-    if len(text) < 3 or text[1:3] != ":\\" or os.path.isfile(text):
+    if len(text) < 3 or text[1:3] != ":\\" or isfile(text):
         return None
     for drive in os.listdrives():
         candidate = drive[0] + text[1:]
-        if drive[0].lower() != text[0].lower() and os.path.isfile(candidate):
+        if drive[0].lower() != text[0].lower() and isfile(candidate):
             return candidate
     return None
 
@@ -39,7 +57,7 @@ def resolve(sample_path: str | None, project_path: str, fl_dir: Path | None = No
     else:
         candidates = [Path(text), Path(project_path).parent / text]
     # os.path.isfile, not Path.is_file: the latter raises for a drive with no disk in it (WinError 1005)
-    found = next((c for c in candidates if os.path.isfile(c)), None)
+    found = next((c for c in candidates if isfile(c)), None)
     if found is None and (moved := relocate(text)):
         return Path(moved)
     return found

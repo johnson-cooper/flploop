@@ -74,7 +74,7 @@ def _label(text, *, muted=False, title=False):
     return widget
 
 
-def _table(headings, stretch=0):
+def _table(headings, widths, stretch=0):
     widget = QTableWidget(0, len(headings))
     widget.setHorizontalHeaderLabels(headings)
     widget.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -82,7 +82,9 @@ def _table(headings, stretch=0):
     widget.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     widget.setAlternatingRowColors(True)
     widget.verticalHeader().hide()
-    widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+    widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+    for column, width in enumerate(widths):
+        widget.setColumnWidth(column, width)
     widget.horizontalHeader().setSectionResizeMode(stretch, QHeaderView.ResizeMode.Stretch)
     widget.horizontalHeader().setMinimumSectionSize(90)
     return widget
@@ -291,7 +293,7 @@ class MainWindow(QMainWindow):
         self.project_filter.currentIndexChanged.connect(self._refresh_projects)
         left.addWidget(self.search)
         left.addWidget(self.project_filter)
-        self.project_table = _table(["Project", "Status"])
+        self.project_table = _table(["Project", "Status"], [220, 130])
         self.project_table.cellDoubleClicked.connect(self.inspect)
         left.addWidget(self.project_table)
         left.addWidget(_button("Analyze selected project", self.inspect, primary=True))
@@ -308,7 +310,7 @@ class MainWindow(QMainWindow):
         self.project_summary.setWordWrap(True)
         pane.addWidget(self.project_summary)
 
-        self.instrument_table = _table(["Include", "Instrument", "Classification override"], stretch=1)
+        self.instrument_table = _table(["Include", "Instrument", "Classification override"], [90, 260, 240], stretch=1)
         self.instrument_table.itemChanged.connect(self._update_includes)
         pane.addWidget(self.instrument_table, 2)
         self.instrument_reason = _label("", muted=True)
@@ -363,11 +365,12 @@ class MainWindow(QMainWindow):
             ("Start / Resume", self.start_queue, True), ("Pause after project", self.pause_queue, False),
             ("Cancel", self.cancel_job, False), ("Retry", self.retry_job, False),
             ("Open folder", self.open_output, False),
+            ("Clear queue", self.clear_queue, False),
         ):
             actions.addWidget(_button(text, handler, primary=primary))
         actions.addStretch()
         layout.addLayout(actions)
-        self.queue_table = _table(["Project", "State", "Last message"])
+        self.queue_table = _table(["Project", "State", "Last message"], [320, 120, 420])
         self.queue_table.itemSelectionChanged.connect(self._show_job_message)
         layout.addWidget(self.queue_table, 3)
         self.progress = QProgressBar()
@@ -579,9 +582,7 @@ class MainWindow(QMainWindow):
             records = [self.db.get_project(path) for path in find_projects([folder])]
             todo = [row for row in records if row and row["status"] not in ("success", "needs_review")]
             waiting = {job["path"] for job in self.db.list_queue() if job["state"] in ("queued", "running")}
-            for row in todo:
-                if row["path"] not in waiting:
-                    self.db.enqueue(row["path"])
+            self.db.enqueue_many(row["path"] for row in todo if row["path"] not in waiting)
             for message in result or []:
                 self.log.appendPlainText(message)
             self.log.appendPlainText(f"{len(todo)} to render, {len(records) - len(todo)} already done")
@@ -731,8 +732,8 @@ class MainWindow(QMainWindow):
         self._navigate(2)
 
     def queue_visible(self):
-        for index in range(self.project_table.rowCount()):
-            self.db.enqueue(self.project_table.item(index, 0).data(_USER))
+        self.db.enqueue_many(self.project_table.item(index, 0).data(_USER)
+                             for index in range(self.project_table.rowCount()))
         self._refresh()
         self._navigate(2)
 
@@ -758,6 +759,15 @@ class MainWindow(QMainWindow):
         if job and job["state"] == "queued":
             self.db.mark(job["id"], "cancelled", "Cancelled before processing")
             self._refresh()
+
+    def clear_queue(self):
+        removed = self.db.clear_queue()
+        self._refresh()
+        note = f"Removed {removed} queue entries"
+        if self.active_job:
+            note += "; the project being rendered will finish (Cancel stops it)"
+        self.log.appendPlainText(note)
+        self.statusBar().showMessage(note, 7000)
 
     def retry_job(self):
         job = self._selected(self.queue_table)
@@ -786,6 +796,7 @@ class MainWindow(QMainWindow):
         def work(progress, cancelled):
             from ..pipeline import process
 
+            progress("Reading the project", 0.0)
             analysis = _analyze(self.db, job["path"], settings)
             payload = job["payload"]
             includes = payload.get("include", {})

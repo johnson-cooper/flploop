@@ -48,3 +48,12 @@ def test_queue_claims_are_atomic_and_recover_running_entries(tmp_path):
     assert db.enqueue(project) > job_id
     assert db.list_queue()[0]["message"] == "Example error"
     db.close()
+
+
+def test_queue_many_and_clear_keeps_the_running_job(tmp_path):
+    database = Database(tmp_path / "q.sqlite3")
+    database.enqueue_many([tmp_path / f"{i}.flp" for i in range(3)])
+    running = database.next()
+    assert database.clear_queue() == 2
+    assert [job["id"] for job in database.list_queue()] == [running["id"]]
+    database.close()

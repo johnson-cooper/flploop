@@ -20,7 +20,7 @@ from .keydetect import detect_key
 from .models import Analysis, Instrument, ProcessResult, Section, Segment, Settings, Status
 from .naming import clean_tag, loop_name, project_folder_name, safe_filename, stem_filename, with_tag
 from .render import fl
-from .sample import relocate
+from .sample import isfile, relocate
 from .section import activity, best_section_for, present, rank_sections
 
 Progress = Callable[[str, float], None]
@@ -95,7 +95,7 @@ def missing_samples(analysis: Analysis, channels: set[int], fl_exe: Path | None 
             continue  # a variable we cannot resolve: FL will, or will raise its own dialog
         else:
             candidates = [Path(text), Path(analysis.project.path).parent / text]
-        if not any(os.path.isfile(c) for c in candidates) and not relocate(text):
+        if not any(isfile(c) for c in candidates) and not relocate(text):
             missing.append(f"{ch.name}: {ch.sample_path}")
     return missing
 
