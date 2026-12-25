@@ -190,6 +190,14 @@ class Database:
         with self._lock, self._db:
             return self._db.execute("DELETE FROM queue WHERE state <> 'running'").rowcount
 
+    def remove_projects(self, paths) -> int:
+        """Forget projects (and their waiting or finished queue entries). No file on disk is touched."""
+        keys = [(_path_key(path),) for path in paths]
+        with self._lock, self._db:
+            self._db.executemany("DELETE FROM queue WHERE path = ? AND state <> 'running'", keys)
+            return self._db.executemany(
+                "DELETE FROM projects WHERE path = ? AND path NOT IN (SELECT path FROM queue)", keys).rowcount
+
     @staticmethod
     def _queue_row(row: sqlite3.Row) -> dict:
         return {**dict(row), "payload": json.loads(row["payload"])}

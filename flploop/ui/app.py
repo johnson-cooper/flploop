@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 import hashlib
+import os
 import sys
 from copy import deepcopy
 from dataclasses import replace
@@ -14,7 +15,7 @@ from PySide6.QtGui import QCloseEvent, QDesktopServices, QIcon
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar,
+    QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
     QPushButton, QSpinBox, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -100,6 +101,25 @@ def _button(text, callback, *, primary=False):
 def _elapsed(milliseconds):
     seconds = max(0, milliseconds) // 1000
     return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def stale_projects(paths, source_dirs):
+    """Entries a refresh should drop: files that are gone, or outside every source folder.
+
+    A folder or drive that cannot be reached right now proves nothing, so its entries are kept.
+    """
+    roots = [(os.path.normcase(str(Path(folder).resolve())).rstrip("\\/") + os.sep, os.path.isdir(folder))
+             for folder in source_dirs]
+    stale = []
+    for path in paths:
+        key = os.path.normcase(path)
+        inside = [reachable for root, reachable in roots if key.startswith(root)]
+        if inside:
+            if all(inside) and not os.path.isfile(path):
+                stale.append(path)
+        elif roots or (os.path.isdir(Path(path).anchor) and not os.path.isfile(path)):
+            stale.append(path)
+    return stale
 
 
 def _scan(db, settings):
@@ -298,6 +318,14 @@ class MainWindow(QMainWindow):
         left.addWidget(self.project_table)
         left.addWidget(_button("Analyze selected project", self.inspect, primary=True))
         left.addWidget(_button("Queue projects in this view", self.queue_visible))
+        tidy = QHBoxLayout()
+        refresh = _button("Refresh list", self.refresh_list)
+        refresh.setToolTip("Drop moved or deleted projects and ones outside your source folders, then rescan")
+        clear = _button("Clear list", self.clear_list)
+        clear.setToolTip("Remove every project from this list. Your FLPs and exports are not touched")
+        tidy.addWidget(refresh)
+        tidy.addWidget(clear)
+        left.addLayout(tidy)
         splitter.addWidget(browser)
 
         inspector = QWidget()
@@ -593,6 +621,40 @@ class MainWindow(QMainWindow):
 
         if self._start(lambda *_: _scan(self.db, settings), completed):
             self.statusBar().showMessage("Reading the folder…")
+
+    def _confirm(self, question):
+        return QMessageBox.question(self, "FLPloop", question) == QMessageBox.StandardButton.Yes
+
+    def _forget(self, paths):
+        removed = self.db.remove_projects(paths)
+        self.analysis = None
+        self.instrument_table.setRowCount(0)
+        self.instrument_reason.clear()
+        self.project_name.setText("Project inspector")
+        self.project_summary.setText("Select a project to analyze its arrangement.")
+        self.timeline.set_segments([], self.settings.sample_rate)
+        self._refresh()
+        return removed
+
+    def refresh_list(self):
+        if self.worker:
+            self.statusBar().showMessage("Wait for the current job to finish", 5000)
+            return
+        stale = stale_projects([row["path"] for row in self.db.list_projects()], self.settings.source_dirs)
+        if stale and self._confirm(f"Remove {len(stale)} projects that have moved, been deleted or are outside "
+                                   "your source folders?\n\nNo files are touched."):
+            self.log.appendPlainText(f"Removed {self._forget(stale)} projects from the list")
+        if self.settings.source_dirs:
+            self.scan()
+
+    def clear_list(self):
+        if self.worker:
+            self.statusBar().showMessage("Wait for the current job to finish", 5000)
+            return
+        paths = [row["path"] for row in self.db.list_projects()]
+        if paths and self._confirm(f"Remove all {len(paths)} projects from the list and the queue?\n\nYour FLPs "
+                                   "and exports are not touched, but the app will forget which beats are done."):
+            self.statusBar().showMessage(f"Removed {self._forget(paths)} projects", 7000)
 
     def inspect(self, *_):
         path = self._selected(self.project_table)

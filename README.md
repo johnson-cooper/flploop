@@ -40,6 +40,9 @@ working. MP3 can add a tiny gap at a loop point, so keep WAV for loops that must
 **Keep FLP names** (dashboard tick box, or `--keep-names`) names each pack and file after its project file, for
 example `my beat.wav` and `my beat - 01 - Serum 2 - Lead.wav`, with no generated name, BPM or key added.
 
+On the **Projects** page, **Refresh list** drops beats you have moved or deleted (and ones outside your source
+folders) and rescans; **Clear list** empties it. Neither touches any file.
+
 Close FL Studio first. It opens by itself while rendering.
 
 ## Results

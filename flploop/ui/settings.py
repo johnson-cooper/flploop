@@ -85,6 +85,10 @@ class SettingsPage(QScrollArea):
         row = QHBoxLayout()
         row.addWidget(field, 1)
         row.addWidget(button)
+        if multiple:
+            clear = QPushButton("Clear")
+            clear.clicked.connect(field.clear)
+            row.addWidget(clear)
 
         def browse():
             if executable:
